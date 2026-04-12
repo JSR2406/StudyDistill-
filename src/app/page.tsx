@@ -6,12 +6,12 @@ import {
   FileText, AlignLeft, Link as LinkIcon, Sparkles, Cpu,
   BookOpen, FlaskConical, HelpCircle, Upload, Loader2, Send,
   AlertCircle, GraduationCap, CheckCircle2, Brain, X,
-  Globe, RotateCcw
+  Globe, RotateCcw, Video
 } from 'lucide-react'
 import { StudyDistillResult, Provider, Mode } from '@/types'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type Tab = 'pdf' | 'text' | 'url'
+type Tab = 'upload' | 'text' | 'url'
 interface ExtendedResult extends StudyDistillResult {
   _meta?: { extractedTitle?: string; wordCount?: number; url?: string }
 }
@@ -284,7 +284,7 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<Tab>('pdf')
+  const [activeTab, setActiveTab] = useState<Tab>('upload')
   const [provider, setProvider] = useState<Provider>('openrouter')
   const [mode, setMode] = useState<Mode>('lecture')
   const [loading, setLoading] = useState(false)
@@ -310,8 +310,9 @@ export default function Home() {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault(); setDragging(false)
     const file = e.dataTransfer.files[0]
-    if (file?.type === 'application/pdf') { setSelectedFile(file); setError(null) }
-    else setError('Please drop a valid PDF file.')
+    const validTypes = ['application/pdf', 'video/mp4', 'video/mpeg', 'video/quicktime', 'video/webm']
+    if (file && validTypes.includes(file.type)) { setSelectedFile(file); setError(null) }
+    else setError('Please drop a valid PDF or Video (MP4) file.')
   }, [])
 
   const submit = async (endpoint: string, body: FormData | object, isForm = false) => {
@@ -339,7 +340,7 @@ export default function Home() {
     finally { setLoading(false) }
   }
 
-  const handlePdfSubmit = () => {
+  const handleUploadSubmit = () => {
     if (!selectedFile) return
     const fd = new FormData()
     fd.append('file', selectedFile); fd.append('provider', provider); fd.append('mode', mode)
@@ -355,20 +356,20 @@ export default function Home() {
   }
 
   const canSubmit =
-    (activeTab === 'pdf' && !!selectedFile) ||
+    (activeTab === 'upload' && !!selectedFile) ||
     (activeTab === 'text' && !!lectureText.trim()) ||
     (activeTab === 'url' && !!urlInput.trim())
 
   const handleSubmit = () => {
-    if (activeTab === 'pdf') handlePdfSubmit()
+    if (activeTab === 'upload') handleUploadSubmit()
     else if (activeTab === 'text') handleTextSubmit()
-    else handleUrlSubmit()
+    else if (activeTab === 'url') handleUrlSubmit()
   }
 
   const TABS = [
-    { id: 'pdf' as Tab, label: 'Upload PDF', icon: <FileText className="w-4 h-4" /> },
-    { id: 'text' as Tab, label: 'Raw Notes', icon: <AlignLeft className="w-4 h-4" /> },
-    { id: 'url' as Tab, label: 'Web URL', icon: <LinkIcon className="w-4 h-4" /> },
+    { id: 'upload' as const, label: 'Upload File', icon: <FileText className="w-4 h-4" /> },
+    { id: 'text' as const, label: 'Raw Notes', icon: <AlignLeft className="w-4 h-4" /> },
+    { id: 'url' as const, label: 'Web URL', icon: <LinkIcon className="w-4 h-4" /> },
   ]
 
   return (
@@ -407,7 +408,7 @@ export default function Home() {
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">absolute clarity.</span>
             </h1>
             <p className="text-[17px] text-zinc-400 max-w-xl mx-auto leading-relaxed font-medium">
-              Your intelligent research assistant. Drop in dense lectures, PDFs, or massive Wikipedia articles and get structured study materials instantly.
+              Your intelligent research assistant. Drop in dense lectures, PDFs, videos, or massive Wikipedia articles and get structured study materials instantly.
             </p>
           </motion.div>
         )}
@@ -451,9 +452,9 @@ export default function Home() {
             {/* Tab content */}
             <div className="p-8 space-y-6 relative z-10">
               <AnimatePresence mode="wait">
-                {/* PDF */}
-                {activeTab === 'pdf' && (
-                  <motion.div key="pdf" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
+                {/* Upload */}
+                {activeTab === 'upload' && (
+                  <motion.div key="upload" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}>
                     <div
                       onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
@@ -463,9 +464,9 @@ export default function Home() {
                         "flex flex-col items-center justify-center gap-4 p-14 rounded-3xl border-2 border-dashed cursor-pointer transition-all duration-300 group",
                         dragging ? "borderColor-indigo-500 bg-indigo-500/10" : selectedFile ? "border-emerald-500/50 bg-emerald-500/5" : "border-white/10 bg-black/20 hover:border-indigo-500/30 hover:bg-white/5"
                       )}
-                      role="button" tabIndex={0} aria-label="Drop PDF here"
+                      role="button" tabIndex={0} aria-label="Drop file here"
                       onKeyDown={(e) => e.key === 'Enter' && fileInputRef.current?.click()}>
-                      <input ref={fileInputRef} type="file" accept="application/pdf" className="hidden"
+                      <input ref={fileInputRef} type="file" accept="application/pdf,video/*" className="hidden"
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) { setSelectedFile(f); setError(null) } }} />
                       
                       {selectedFile ? (

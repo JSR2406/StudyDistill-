@@ -10,13 +10,15 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { Provider, Mode } from '@/types'
-import { summarizePdfWithGemini } from '@/lib/geminiClient'
+import { summarizeMediaWithGemini } from '@/lib/geminiClient'
 import { extractTextFromPdf } from '@/lib/pdfTextExtract'
 import { summarizeTextWithOpenRouter } from '@/lib/openRouterClient'
 
 export const runtime = 'nodejs'
-// Max 20 MB upload (Gemini inline PDF limit)
+// Max 20 MB upload (Gemini inline limit)
 export const maxDuration = 120
+
+const SUPPORTED_MIMES = ['application/pdf', 'video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-matroska', 'video/webm']
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,30 +30,35 @@ export async function POST(req: NextRequest) {
 
     // Validate inputs
     if (!file) {
-      return NextResponse.json({ error: 'No file provided. Send a PDF as `file` field.' }, { status: 400 })
+      return NextResponse.json({ error: 'No file provided.' }, { status: 400 })
     }
     if (!['lecture', 'paper'].includes(mode ?? '')) {
       return NextResponse.json({ error: 'Invalid mode. Must be "lecture" or "paper".' }, { status: 400 })
     }
-    if (file.type !== 'application/pdf') {
-      return NextResponse.json({ error: 'File must be a PDF (application/pdf).' }, { status: 400 })
+    
+    if (!SUPPORTED_MIMES.includes(file.type)) {
+      return NextResponse.json({ error: `Unsupported file type: ${file.type}. Please upload a PDF or Video file.` }, { status: 400 })
     }
 
     const MAX_BYTES = 20 * 1024 * 1024 // 20 MB
     if (file.size > MAX_BYTES) {
-      return NextResponse.json({ error: 'PDF too large. Maximum size is 20 MB.' }, { status: 400 })
+      return NextResponse.json({ error: 'File too large. Maximum size is 20 MB.' }, { status: 400 })
     }
 
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
 
-    console.log(`[/api/summarize/pdf] provider=${provider}, mode=${mode}, size=${buffer.length}B, file="${file.name}"`)
+    console.log(`[/api/summarize/pdf] provider=${provider}, mode=${mode}, size=${buffer.length}B, file="${file.name}", type="${file.type}"`)
 
     if (provider === 'gemini') {
-      const result = await summarizePdfWithGemini(buffer, file.name, mode!)
+      const result = await summarizeMediaWithGemini(buffer, file.name, file.type, mode!)
       return NextResponse.json(result)
     } else {
-      // OpenRouter path: extract text first
+      // OpenRouter path only works for PDF (text extraction)
+      if (file.type !== 'application/pdf') {
+        return NextResponse.json({ error: 'OpenRouter provider currently only supports PDF documents. Please switch to Gemini for Video analysis.' }, { status: 400 })
+      }
+
       const { text, numPages } = await extractTextFromPdf(buffer)
       console.log(`[/api/summarize/pdf] Extracted ${text.length} chars from ${numPages} page(s)`)
 

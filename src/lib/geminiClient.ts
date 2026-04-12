@@ -2,8 +2,8 @@
  * geminiClient.ts
  * Gemini API integration using @google/genai.
  *
- * PDF understanding: sends PDF bytes as inline_data with mime_type application/pdf
- * — official Gemini document understanding pattern.
+ * Media understanding: sends PDF or Video bytes as inline_data.
+ * — official Gemini multimodal pattern.
  *
  * Limits:
  *  - Inline PDF max: 20 MB per file, 3600 pages total per request
@@ -25,12 +25,12 @@ function getClient(): GoogleGenAI {
 }
 
 /**
- * Summarize a PDF using Gemini's document understanding (inline PDF bytes).
- * The PDF is base64-encoded and sent as inline_data — no need to pre-extract text.
+ * Summarize a PDF or Video using Gemini's native multimodal understanding.
  */
-export async function summarizePdfWithGemini(
+export async function summarizeMediaWithGemini(
   fileBuffer: Buffer,
   filename: string,
+  mimeType: string,
   mode: Mode
 ): Promise<StudyDistillResult> {
   const ai = getClient()
@@ -38,9 +38,9 @@ export async function summarizePdfWithGemini(
 
   const base64Data = fileBuffer.toString('base64')
 
-  const userPrompt = `Please analyze this PDF document${filename ? ` ("${filename}")` : ''} and produce study notes per the instructions.`
+  const userPrompt = `Please analyze this media file${filename ? ` ("${filename}")` : ''} and produce study notes per the instructions.`
 
-  console.log(`[Gemini] Summarizing PDF: ${filename} (${fileBuffer.length} bytes), mode=${mode}`)
+  console.log(`[Gemini] Summarizing ${mimeType}: ${filename} (${fileBuffer.length} bytes), mode=${mode}`)
 
   const response = await ai.models.generateContent({
     model: MODEL,
@@ -50,7 +50,7 @@ export async function summarizePdfWithGemini(
         parts: [
           {
             inlineData: {
-              mimeType: 'application/pdf',
+              mimeType: mimeType,
               data: base64Data,
             },
           },
@@ -64,7 +64,12 @@ export async function summarizePdfWithGemini(
     },
   })
 
-  const raw = response.text ?? ''
+  // In @google/genai v1.x, response.text is a property. 
+  // We use fallback to empty string to be safe.
+  const raw = response.text || ''
+  if (!raw && response.candidates?.[0]?.content?.parts?.[0]?.text) {
+     return parseStudyResult(response.candidates[0].content.parts[0].text)
+  }
   return parseStudyResult(raw)
 }
 

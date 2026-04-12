@@ -2,59 +2,31 @@
 
 @import "tailwindcss";
 
-/* ── Design system tokens from Stitch "Distill Minimal" ─────────────────── */
-:root {
-  /* Surfaces */
-  --bg:                 #f9f9f9;
-  --surface:            #f9f9f9;
-  --surface-low:        #f3f3f3;
-  --surface-card:       #eeeeee;
-  --surface-white:      #ffffff;
-
-  /* Text */
-  --text:               #1a1c1c;
-  --text-muted:         #464554;
-  --text-faint:         #767586;
-
-  /* Indigo primary thread */
-  --primary:            #4648d4;
-  --primary-container:  #6063ee;
-  --primary-fixed:      #e1e0ff;
-  --primary-fixed-dim:  #c0c1ff;
-
-  /* Borders */
-  --outline:            #767586;
-  --outline-variant:    #c7c4d7;
-
-  /* Error */
-  --error:              #ba1a1a;
-  --error-container:    #ffdad6;
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-
-html {
-  font-family: 'Inter', system-ui, sans-serif;
-  background: var(--bg);
-  color: var(--text);
+html, body {
+  background-color: #09090b;
+  color: #f4f4f5;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  scroll-behavior: smooth;
 }
 
-body { min-height: 100vh; background: var(--bg); }
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 5px; }
+/* Custom premium scrollbar */
+::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--outline-variant); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--outline); }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
 
-/* Focus ring */
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-  border-radius: 6px;
+/* Stylish grid background pattern */
+.bg-grid-pattern {
+  background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
-/* Monospace code helper */
-.font-mono { font-family: 'JetBrains Mono', monospace; }
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}

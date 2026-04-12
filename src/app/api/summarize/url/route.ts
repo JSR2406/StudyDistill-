@@ -55,6 +55,11 @@ export async function POST(req: NextRequest) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[/api/summarize/url] Error:', message)
 
+    let userFriendlyError = message
+    if (message.includes('429') && message.toLowerCase().includes('quota')) {
+      userFriendlyError = 'Google Gemini API free tier quota exceeded! Please switch to the "OpenRouter" provider tab at the top to continue.'
+    }
+
     // Surface extraction errors as 422 (unprocessable), AI errors as 500
     const isExtractionError =
       message.includes('fetch') ||
@@ -64,7 +69,7 @@ export async function POST(req: NextRequest) {
       message.includes('extract')
 
     return NextResponse.json(
-      { error: message },
+      { error: userFriendlyError },
       { status: isExtractionError ? 422 : 500 }
     )
   }

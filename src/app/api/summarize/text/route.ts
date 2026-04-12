@@ -40,6 +40,12 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[/api/summarize/text] Error:', message)
-    return NextResponse.json({ error: 'Failed to summarize text.', details: message }, { status: 500 })
+    
+    let userFriendlyError = 'Failed to summarize text.'
+    if (message.includes('429') && message.toLowerCase().includes('quota')) {
+      userFriendlyError = 'Google Gemini API free tier quota exceeded! Please switch to the "OpenRouter" provider tab at the top to continue summarizing.'
+    }
+
+    return NextResponse.json({ error: userFriendlyError, details: message }, { status: 500 })
   }
 }

@@ -90,7 +90,7 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
       const res = await fetch('/api/qa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: qaInput, text: result._meta?.rawText || context, provider, mode: 'lecture' }),
+        body: JSON.stringify({ question: qaInput, context, provider, mode: 'lecture' }),
       })
       const contentType = res.headers.get('content-type')
       if (contentType && contentType.includes('text/html')) {

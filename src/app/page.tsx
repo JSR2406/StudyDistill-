@@ -88,9 +88,16 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
     setQaLoading(true); setQaAnswer(null); setQaError(null)
     try {
       const res = await fetch('/api/qa', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider, mode: 'lecture', context, question: qaInput }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: qaInput, text: result._meta?.rawText || context, provider, mode: 'lecture' }),
       })
+      const contentType = res.headers.get('content-type')
+      if (contentType && contentType.includes('text/html')) {
+        const text = await res.text()
+        console.error('Server returned HTML error in QA:', text)
+        throw new Error('Server returned an HTML error page. Your dev server likely crashed. Check Next.js console logs.')
+      }
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Failed')
       setQaAnswer(data.answer)
@@ -317,6 +324,14 @@ export default function Home() {
           body: JSON.stringify(body),
         }),
       })
+      
+      const contentType = res.headers.get('content-type')
+      if (contentType && contentType.includes('text/html')) {
+        const text = await res.text()
+        console.error('Server returned HTML error:', text)
+        throw new Error('Server returned an HTML error page. Your dev server likely crashed or requires a hot restart. Check Next.js console logs.')
+      }
+
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Something went wrong processing your request.')
       setResult(data)

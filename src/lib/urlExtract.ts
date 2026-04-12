@@ -1,8 +1,4 @@
-/**
- * lib/urlExtract.ts
- * Fetches a public URL and extracts clean readable text from its HTML.
- * Used as a third input source alongside PDF upload and pasted text.
- */
+import { YoutubeTranscript } from 'youtube-transcript';
 
 export interface UrlExtractResult {
   text: string
@@ -11,9 +7,15 @@ export interface UrlExtractResult {
   wordCount: number
 }
 
+function getYoutubeVideoId(url: string): string | null {
+  const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+  const match = url.match(regExp);
+  return (match && match[2].length === 11) ? match[2] : null;
+}
+
 // Very lightweight HTML → text stripper (no heavy deps)
 function stripHtml(html: string): string {
-  // Remove script/style tags and their content
+  // ... existing code ...
   let text = html
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -23,13 +25,8 @@ function stripHtml(html: string): string {
     .replace(/<header[\s\S]*?<\/header>/gi, '')
     .replace(/<aside[\s\S]*?<\/aside>/gi, '')
 
-  // Replace block-level elements with newlines
   text = text.replace(/<\/?(p|div|h[1-6]|li|br|tr|blockquote)[^>]*>/gi, '\n')
-
-  // Strip all remaining tags
   text = text.replace(/<[^>]+>/g, ' ')
-
-  // Decode common HTML entities
   text = text
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -40,16 +37,13 @@ function stripHtml(html: string): string {
     .replace(/&mdash;/g, '—')
     .replace(/&ndash;/g, '–')
 
-  // Collapse excessive whitespace / blank lines
   text = text
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0)
     .join('\n')
 
-  // Collapse multiple spaces
   text = text.replace(/ {2,}/g, ' ')
-
   return text.trim()
 }
 
@@ -60,10 +54,30 @@ function extractTitle(html: string): string {
 }
 
 export async function extractTextFromUrl(rawUrl: string): Promise<UrlExtractResult> {
+  const trimmedUrl = rawUrl.trim();
+  const videoId = getYoutubeVideoId(trimmedUrl);
+
+  if (videoId) {
+    try {
+      const transcriptChunks = await YoutubeTranscript.fetchTranscript(videoId);
+      const fullTranscript = transcriptChunks.map(c => c.text).join(' ');
+      
+      return {
+        text: `[YouTube Transcript]\n\n${fullTranscript}`,
+        title: `YouTube Video (${videoId})`,
+        url: trimmedUrl,
+        wordCount: fullTranscript.split(/\s+/).filter(Boolean).length
+      };
+    } catch (err) {
+      console.warn('YouTube transcript failed, falling back to HTML scrape:', err);
+      // Fall through to standard HTML extraction if transcript fails
+    }
+  }
+
   // Validate URL
   let url: URL
   try {
-    url = new URL(rawUrl.trim())
+    url = new URL(trimmedUrl)
   } catch {
     throw new Error('Invalid URL. Please include http:// or https://')
   }
@@ -107,7 +121,7 @@ export async function extractTextFromUrl(rawUrl: string): Promise<UrlExtractResu
   const title = extractTitle(html)
   const text = stripHtml(html)
 
-  if (text.length < 100) {
+  if (text.length < 100 && !videoId) {
     throw new Error('Could not extract meaningful text from this URL. It may require JavaScript to render.')
   }
 

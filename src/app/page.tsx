@@ -367,7 +367,7 @@ export default function Home() {
   }
 
   const TABS = [
-    { id: 'upload' as const, label: 'Upload File', icon: <FileText className="w-4 h-4" /> },
+    { id: 'upload' as const, label: 'Upload File', icon: <Upload className="w-4 h-4" /> },
     { id: 'text' as const, label: 'Raw Notes', icon: <AlignLeft className="w-4 h-4" /> },
     { id: 'url' as const, label: 'Web URL', icon: <LinkIcon className="w-4 h-4" /> },
   ]
@@ -462,7 +462,7 @@ export default function Home() {
                       onClick={() => fileInputRef.current?.click()}
                       className={cn(
                         "flex flex-col items-center justify-center gap-4 p-14 rounded-3xl border-2 border-dashed cursor-pointer transition-all duration-300 group",
-                        dragging ? "borderColor-indigo-500 bg-indigo-500/10" : selectedFile ? "border-emerald-500/50 bg-emerald-500/5" : "border-white/10 bg-black/20 hover:border-indigo-500/30 hover:bg-white/5"
+                        dragging ? "border-indigo-500 bg-indigo-500/10" : selectedFile ? "border-emerald-500/50 bg-emerald-500/5" : "border-white/10 bg-black/20 hover:border-indigo-500/30 hover:bg-white/5"
                       )}
                       role="button" tabIndex={0} aria-label="Drop file here"
                       onKeyDown={(e) => e.key === 'Enter' && fileInputRef.current?.click()}>

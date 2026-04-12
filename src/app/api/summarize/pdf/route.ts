@@ -1,0 +1,73 @@
+/**
+ * POST /api/summarize/pdf
+ * Accepts multipart/form-data with:
+ *   - file: File (PDF)
+ *   - provider: "gemini" | "openrouter" (default: "gemini")
+ *   - mode: "lecture" | "paper"
+ *
+ * Returns StudyDistillResult
+ */
+
+import { NextRequest, NextResponse } from 'next/server'
+import { Provider, Mode } from '@/types'
+import { summarizePdfWithGemini } from '@/lib/geminiClient'
+import { extractTextFromPdf } from '@/lib/pdfTextExtract'
+import { summarizeTextWithOpenRouter } from '@/lib/openRouterClient'
+
+export const runtime = 'nodejs'
+// Max 20 MB upload (Gemini inline PDF limit)
+export const maxDuration = 120
+
+export async function POST(req: NextRequest) {
+  try {
+    const formData = await req.formData()
+
+    const file = formData.get('file') as File | null
+    const provider = (formData.get('provider') as Provider) ?? 'gemini'
+    const mode = formData.get('mode') as Mode | null
+
+    // Validate inputs
+    if (!file) {
+      return NextResponse.json({ error: 'No file provided. Send a PDF as `file` field.' }, { status: 400 })
+    }
+    if (!['lecture', 'paper'].includes(mode ?? '')) {
+      return NextResponse.json({ error: 'Invalid mode. Must be "lecture" or "paper".' }, { status: 400 })
+    }
+    if (file.type !== 'application/pdf') {
+      return NextResponse.json({ error: 'File must be a PDF (application/pdf).' }, { status: 400 })
+    }
+
+    const MAX_BYTES = 20 * 1024 * 1024 // 20 MB
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json({ error: 'PDF too large. Maximum size is 20 MB.' }, { status: 400 })
+    }
+
+    const arrayBuffer = await file.arrayBuffer()
+    const buffer = Buffer.from(arrayBuffer)
+
+    console.log(`[/api/summarize/pdf] provider=${provider}, mode=${mode}, size=${buffer.length}B, file="${file.name}"`)
+
+    if (provider === 'gemini') {
+      const result = await summarizePdfWithGemini(buffer, file.name, mode!)
+      return NextResponse.json(result)
+    } else {
+      // OpenRouter path: extract text first
+      const { text, numPages } = await extractTextFromPdf(buffer)
+      console.log(`[/api/summarize/pdf] Extracted ${text.length} chars from ${numPages} page(s)`)
+
+      if (!text.trim()) {
+        return NextResponse.json(
+          { error: 'Could not extract text from PDF. The file may be image-only or encrypted.' },
+          { status: 422 }
+        )
+      }
+
+      const result = await summarizeTextWithOpenRouter(text, mode!)
+      return NextResponse.json(result)
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[/api/summarize/pdf] Error:', message)
+    return NextResponse.json({ error: 'Failed to summarize PDF.', details: message }, { status: 500 })
+  }
+}

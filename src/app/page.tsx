@@ -18,25 +18,19 @@ interface ExtendedResult extends StudyDistillResult {
 
 const cn = (...c: (string | boolean | undefined)[]) => c.filter(Boolean).join(' ')
 
-// ─── Provider Toggle ──────────────────────────────────────────────────────────
 function ProviderToggle({ value, onChange }: { value: Provider; onChange: (v: Provider) => void }) {
   return (
     <div className="flex items-center rounded-xl overflow-hidden border border-white/10 bg-black/20 p-1 backdrop-blur-md">
-      {(['gemini', 'openrouter'] as Provider[]).map((p) => (
+      {(['openrouter'] as Provider[]).map((p) => (
         <button key={p} onClick={() => onChange(p)}
           className={cn(
-            "relative flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium transition-all duration-300 rounded-lg",
-            value === p ? "text-white shadow-lg shadow-indigo-500/20" : "text-zinc-400 hover:text-zinc-200 hover:bg-white/5"
+            "relative flex items-center gap-1.5 px-6 py-1.5 text-xs font-bold tracking-widest uppercase transition-all duration-300 rounded-lg text-indigo-300",
+            "bg-indigo-500/10 border border-indigo-500/20"
           )}
-          aria-pressed={value === p}>
-          {value === p && (
-            <motion.div layoutId="providerBG"
-              className="absolute inset-0 bg-indigo-500 rounded-lg z-0"
-              transition={{ type: "spring", bounce: 0.2, duration: 0.6 }} />
-          )}
+          aria-pressed={true}>
           <span className="relative z-10 flex items-center gap-1.5">
-            {p === 'gemini' ? <Sparkles className="w-3.5 h-3.5" /> : <Cpu className="w-3.5 h-3.5" />}
-            {p === 'gemini' ? 'Gemini' : 'OpenRouter'}
+            <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+            AI Engine: OpenRouter
           </span>
         </button>
       ))}

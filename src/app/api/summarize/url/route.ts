@@ -18,7 +18,7 @@ export const maxDuration = 60
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { url, provider = 'gemini', mode } = body as {
+    const { url, provider = 'openrouter', mode } = body as {
       url?: string
       provider?: Provider
       mode?: Mode

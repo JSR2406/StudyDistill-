@@ -25,15 +25,12 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData()
 
     const file = formData.get('file') as File | null
-    const provider = (formData.get('provider') as Provider) ?? 'gemini'
-    const mode = formData.get('mode') as Mode | null
+    const provider = (formData.get('provider') as Provider) ?? 'openrouter'
+    const mode = (formData.get('mode') as Mode) ?? 'lecture'
 
     // Validate inputs
     if (!file) {
       return NextResponse.json({ error: 'No file provided.' }, { status: 400 })
-    }
-    if (!['lecture', 'paper'].includes(mode ?? '')) {
-      return NextResponse.json({ error: 'Invalid mode. Must be "lecture" or "paper".' }, { status: 400 })
     }
     
     if (!SUPPORTED_MIMES.includes(file.type)) {
@@ -56,7 +53,9 @@ export async function POST(req: NextRequest) {
     } else {
       // OpenRouter path only works for PDF (text extraction)
       if (file.type !== 'application/pdf') {
-        return NextResponse.json({ error: 'OpenRouter provider currently only supports PDF documents. Please switch to Gemini for Video analysis.' }, { status: 400 })
+        return NextResponse.json({ 
+          error: 'High-precision video analysis requires the Gemini Direct engine (Quota Exceeded). Currently, OpenRouter only supports PDF document analysis.' 
+        }, { status: 400 })
       }
 
       const { text, numPages } = await extractTextFromPdf(buffer)

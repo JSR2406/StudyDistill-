@@ -15,7 +15,7 @@ export const maxDuration = 60
 export async function POST(req: NextRequest) {
   try {
     const body: SummarizeTextRequest = await req.json()
-    const { text, provider = 'gemini', mode } = body
+    const { text, provider = 'openrouter', mode } = body
 
     // Validate
     if (!text || typeof text !== 'string' || !text.trim()) {

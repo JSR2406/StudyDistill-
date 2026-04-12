@@ -15,7 +15,7 @@ export const maxDuration = 60
 export async function POST(req: NextRequest) {
   try {
     const body: QARequest = await req.json()
-    const { provider = 'gemini', mode = 'lecture', context, question } = body
+    const { provider = 'openrouter', mode = 'lecture', context, question } = body
 
     // Validate
     if (!context || typeof context !== 'string' || !context.trim()) {

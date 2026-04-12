@@ -59,18 +59,21 @@ export async function extractTextFromUrl(rawUrl: string): Promise<UrlExtractResu
 
   if (videoId) {
     try {
+      console.log('Fetching transcript for Video ID:', videoId);
       const transcriptChunks = await YoutubeTranscript.fetchTranscript(videoId);
-      const fullTranscript = transcriptChunks.map(c => c.text).join(' ');
       
-      return {
-        text: `[YouTube Transcript]\n\n${fullTranscript}`,
-        title: `YouTube Video (${videoId})`,
-        url: trimmedUrl,
-        wordCount: fullTranscript.split(/\s+/).filter(Boolean).length
-      };
+      if (transcriptChunks && transcriptChunks.length > 0) {
+        const fullTranscript = transcriptChunks.map(c => c.text).join(' ');
+        return {
+          text: `[YouTube High-Precision Transcript]\n\n${fullTranscript}`,
+          title: `YouTube Video (${videoId})`,
+          url: trimmedUrl,
+          wordCount: fullTranscript.split(/\s+/).filter(Boolean).length
+        };
+      }
     } catch (err) {
-      console.warn('YouTube transcript failed, falling back to HTML scrape:', err);
-      // Fall through to standard HTML extraction if transcript fails
+      console.error('YouTube transcript fetch failed:', err);
+      // We don't throw here, we fall back to meta-scraping
     }
   }
 

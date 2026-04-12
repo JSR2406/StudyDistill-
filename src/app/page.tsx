@@ -6,7 +6,7 @@ import {
   FileText, AlignLeft, Link as LinkIcon, Sparkles, Cpu,
   BookOpen, FlaskConical, HelpCircle, Upload, Loader2, Send,
   AlertCircle, GraduationCap, CheckCircle2, Brain, X,
-  Globe, RotateCcw, Video
+  Globe, RotateCcw, Video, Youtube
 } from 'lucide-react'
 import { StudyDistillResult, Provider, Mode } from '@/types'
 
@@ -547,12 +547,21 @@ export default function Home() {
                           aria-label="URL input" />
                       </div>
                     </div>
-                    <div className="bg-indigo-500/10 border border-indigo-500/10 rounded-xl p-4 flex gap-3 items-start">
-                       <Sparkles className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-                       <p className="text-xs text-indigo-200/70 font-medium leading-relaxed">
-                         Works with public pages like Wikipedia, academic blogs, and news sites. Pages requiring login or heavy dynamic JavaScript may not extract perfectly.
-                       </p>
-                    </div>
+                    {urlInput.includes('youtube.com') || urlInput.includes('youtu.be') ? (
+                      <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 flex gap-3 items-start">
+                        <Youtube className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <p className="text-xs text-amber-200/90 font-medium leading-relaxed">
+                          YouTube link detected! We'll try to extract the transcript. For high-precision notes (visuals + audio), uploading the video file in the <strong>Upload File</strong> tab is recommended.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="bg-indigo-500/10 border border-indigo-500/10 rounded-xl p-4 flex gap-3 items-start">
+                        <Sparkles className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                        <p className="text-xs text-indigo-200/70 font-medium leading-relaxed">
+                          Works with public pages like Wikipedia, academic blogs, and news sites. Pages requiring login or heavy dynamic JavaScript may not extract perfectly.
+                        </p>
+                      </div>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>

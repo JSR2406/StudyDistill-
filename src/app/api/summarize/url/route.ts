@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     if (provider === 'gemini') {
       result = await summarizeTextWithGemini(text, mode!)
     } else {
-      result = await summarizeTextWithOpenRouter(text, mode!)
+      result = await summarizeTextWithOpenRouter(text, mode!, body.model)
     }
 
     return NextResponse.json({

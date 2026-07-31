@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     if (provider === 'gemini') {
       answer = await qaWithGemini(context, question, mode)
     } else {
-      answer = await qaWithOpenRouter(context, question, mode)
+      answer = await qaWithOpenRouter(context, question, mode, body.model)
     }
 
     return NextResponse.json({ answer })

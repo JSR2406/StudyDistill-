@@ -1,0 +1,74 @@
+import click
+import os
+import sys
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from orchestration.pipeline import ResearchPipeline
+from tools.file_utils import save_json, ensure_output_dir
+from tools.pdf_gen import generate_pdf
+from tools.docx_gen import generate_docx
+from dotenv import load_dotenv
+
+load_dotenv()
+console = Console()
+
+@click.command()
+@click.argument('topic')
+@click.option('--provider', default='openai', help='LLM Provider (openai, gemini, mistral)')
+@click.option('--output-dir', default='output', help='Directory to save results')
+def main(topic, provider, output_dir):
+    """
+    OmniResearch AI - Modular Multi-Agent Research Assistant
+    
+    Takes a research TOPIC and generates a structured report.
+    """
+    console.print(Panel.fit(
+        "[bold cyan]🔍 OmniResearch AI[/bold cyan]\n[dim]Multi-Agent Intelligence System[/dim]",
+        border_style="cyan"
+    ))
+    
+    console.print(f"[bold]Topic:[/bold] {topic}")
+    console.print(f"[bold]Provider:[/bold] {provider}")
+    console.print("-" * 40)
+
+    try:
+        # Initialize Pipeline
+        pipeline = ResearchPipeline(provider=provider)
+        
+        # Execute Pipeline
+        results = pipeline.execute(topic)
+        
+        # Export Results
+        ensure_output_dir(output_dir)
+        
+        clean_topic = topic.replace(" ", "_").lower()[:20]
+        json_path = save_json(results, f"research_{clean_topic}.json", output_dir)
+        pdf_path = generate_pdf(topic, results['report'], f"report_{clean_topic}.pdf", output_dir)
+        docx_path = generate_docx(topic, results['report'], f"report_{clean_topic}.docx", output_dir)
+        
+        # Display Summary Table
+        console.print("\n[bold green]✅ Research Complete![/bold green]")
+        
+        table = Table(title="Generated Artifacts", show_header=True, header_style="bold magenta")
+        table.add_column("Format", style="dim")
+        table.add_column("Location")
+        
+        table.add_row("JSON (Raw Data)", json_path)
+        table.add_row("PDF (Report)", pdf_path)
+        table.add_row("DOCX (Report)", docx_path)
+        
+        console.print(table)
+        
+        console.print("\n[bold cyan]Preview of Key Insights:[/bold cyan]")
+        themes = ", ".join(results['analysis'].get('themes', []))
+        console.print(f"[bold]Themes:[/bold] {themes}")
+        insights = ", ".join(results['analysis'].get('insights', []))
+        console.print(f"[bold]Insights:[/bold] {insights}")
+        
+    except Exception as e:
+        console.print(f"\n[bold red]❌ Error:[/bold red] {str(e)}")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()

@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
     const file = formData.get('file') as File | null
     const provider = (formData.get('provider') as Provider) ?? 'openrouter'
     const mode = (formData.get('mode') as Mode) ?? 'lecture'
+    const model = (formData.get('model') as string) || undefined
 
     // Validate inputs
     if (!file) {
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      const result = await summarizeTextWithOpenRouter(text, mode!)
+      const result = await summarizeTextWithOpenRouter(text, mode!, model)
       return NextResponse.json(result)
     }
   } catch (err) {

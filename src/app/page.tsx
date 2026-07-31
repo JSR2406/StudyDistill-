@@ -6,9 +6,10 @@ import {
   FileText, AlignLeft, Link as LinkIcon, Sparkles, Cpu,
   BookOpen, FlaskConical, HelpCircle, Upload, Loader2, Send,
   AlertCircle, GraduationCap, CheckCircle2, Brain, X,
-  Globe, RotateCcw, Video, Youtube
+  Globe, RotateCcw, Video
 } from 'lucide-react'
-import { StudyDistillResult, Provider, Mode } from '@/types'
+import { StudyDistillResult, Provider, Mode, LLMModel } from '@/types'
+import Link from 'next/link'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Tab = 'upload' | 'text' | 'url'
@@ -18,22 +19,47 @@ interface ExtendedResult extends StudyDistillResult {
 
 const cn = (...c: (string | boolean | undefined)[]) => c.filter(Boolean).join(' ')
 
-function ProviderToggle({ value, onChange }: { value: Provider; onChange: (v: Provider) => void }) {
+const MODELS: { id: LLMModel; name: string; icon: string }[] = [
+  { id: 'google/gemini-2.0-flash-001', name: 'Gemini 2.0 Flash', icon: '⚡' },
+  { id: 'anthropic/claude-3.5-sonnet', name: 'Claude 3.5 Sonnet', icon: '🎭' },
+  { id: 'openai/gpt-4o', name: 'GPT-4o Premium', icon: '🧠' },
+  { id: 'deepseek/deepseek-chat', name: 'DeepSeek Chat', icon: '🛸' },
+  { id: 'meta-llama/llama-3.3-70b-instruct', name: 'Llama 3.3 70B', icon: '🦙' },
+]
+
+function ProviderToggle({ value, onChange, selectedModel, onModelChange }: { 
+  value: Provider; 
+  onChange: (v: Provider) => void;
+  selectedModel: LLMModel;
+  onModelChange: (m: LLMModel) => void;
+}) {
   return (
-    <div className="flex items-center rounded-xl overflow-hidden border border-white/10 bg-black/20 p-1 backdrop-blur-md">
-      {(['openrouter'] as Provider[]).map((p) => (
-        <button key={p} onClick={() => onChange(p)}
-          className={cn(
-            "relative flex items-center gap-1.5 px-6 py-1.5 text-xs font-bold tracking-widest uppercase transition-all duration-300 rounded-lg text-indigo-300",
-            "bg-indigo-500/10 border border-indigo-500/20"
-          )}
-          aria-pressed={true}>
-          <span className="relative z-10 flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-indigo-400" />
-            AI Engine: OpenRouter
-          </span>
-        </button>
-      ))}
+    <div className="flex items-center gap-3">
+      <div className="flex items-center rounded-xl overflow-hidden border border-white/10 bg-black/20 p-1 backdrop-blur-md">
+        {(['openrouter'] as Provider[]).map((p) => (
+          <button key={p} onClick={() => onChange(p)}
+            className={cn(
+              "relative flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold tracking-widest uppercase transition-all duration-300 rounded-lg text-indigo-300",
+              "bg-indigo-500/10 border border-indigo-500/20"
+            )}
+            aria-pressed={true}>
+            <span className="relative z-10 flex items-center gap-1.5">
+              <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+              Engine: OpenRouter
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <select 
+        value={selectedModel}
+        onChange={(e) => onModelChange(e.target.value as LLMModel)}
+        className="bg-zinc-900 border border-white/10 text-zinc-200 text-xs font-bold py-2 px-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 appearance-none cursor-pointer hover:bg-zinc-800 transition-colors"
+      >
+        {MODELS.map(m => (
+          <option key={m.id} value={m.id}>{m.icon} {m.name}</option>
+        ))}
+      </select>
     </div>
   )
 }
@@ -70,6 +96,7 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
   const [qaAnswer, setQaAnswer] = useState<string | null>(null)
   const [qaError, setQaError] = useState<string | null>(null)
   const [provider, setProvider] = useState<Provider>('openrouter')
+  const [selectedModel, setSelectedModel] = useState<LLMModel>('google/gemini-2.0-flash-001')
 
   const context = [
     result.summary,
@@ -84,7 +111,7 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
       const res = await fetch('/api/qa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: qaInput, context, provider, mode: 'lecture' }),
+        body: JSON.stringify({ question: qaInput, context, provider, mode: 'lecture', model: selectedModel }),
       })
       const contentType = res.headers.get('content-type')
       if (contentType && contentType.includes('text/html')) {
@@ -236,9 +263,9 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
              <p className="text-lg font-bold text-indigo-100 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-indigo-400" /> Interactive AI Tutor
              </p>
-             <p className="text-xs text-indigo-300/60 font-medium tracking-wide">QUERY THE DOCUMENT CONTEXT</p>
+             <p className="text-xs text-indigo-300/60 font-medium tracking-wide">RESEARCH WITH {MODELS.find(m => m.id === selectedModel)?.name.toUpperCase()}</p>
           </div>
-          <ProviderToggle value={provider} onChange={setProvider} />
+          <ProviderToggle value={provider} onChange={setProvider} selectedModel={selectedModel} onModelChange={setSelectedModel} />
         </div>
         
         <div className="flex gap-3 relative z-10">
@@ -280,6 +307,7 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
 export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>('upload')
   const [provider, setProvider] = useState<Provider>('openrouter')
+  const [selectedModel, setSelectedModel] = useState<LLMModel>('google/gemini-2.0-flash-001')
   const [mode, setMode] = useState<Mode>('lecture')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<ExtendedResult | null>(null)
@@ -335,18 +363,17 @@ export default function Home() {
   }
 
   const handleUploadSubmit = () => {
-    if (!selectedFile) return
     const fd = new FormData()
-    fd.append('file', selectedFile); fd.append('provider', provider); fd.append('mode', mode)
+    fd.append('file', selectedFile); fd.append('provider', provider); fd.append('mode', mode); fd.append('model', selectedModel)
     submit('/api/summarize/pdf', fd, true)
   }
   const handleTextSubmit = () => {
     if (!lectureText.trim()) return
-    submit('/api/summarize/text', { text: lectureText, provider, mode })
+    submit('/api/summarize/text', { text: lectureText, provider, mode, model: selectedModel })
   }
   const handleUrlSubmit = () => {
     if (!urlInput.trim()) return
-    submit('/api/summarize/url', { url: urlInput.trim(), provider, mode })
+    submit('/api/summarize/url', { url: urlInput.trim(), provider, mode, model: selectedModel })
   }
 
   const canSubmit =
@@ -383,8 +410,11 @@ export default function Home() {
             StudyDistill
           </span>
         </div>
-        <div className="flex items-center gap-3">
-          <ProviderToggle value={provider} onChange={setProvider} />
+        <div className="flex items-center gap-6">
+          <Link href="/research" className="text-sm font-medium text-zinc-400 hover:text-indigo-400 transition-colors flex items-center gap-2">
+            <Sparkles className="w-4 h-4" /> Deep Research
+          </Link>
+          <ProviderToggle value={provider} onChange={setProvider} selectedModel={selectedModel} onModelChange={setSelectedModel} />
         </div>
       </nav>
 
@@ -398,11 +428,11 @@ export default function Home() {
               <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Powered by Gemini 2.0 Flash
             </div>
             <h1 className="text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.1] text-balance">
-              Distill chaos into <br className="hidden md:block"/>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">absolute clarity.</span>
+              Multi-LLM <br className="hidden md:block"/>
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Research Assistant.</span>
             </h1>
             <p className="text-[17px] text-zinc-400 max-w-xl mx-auto leading-relaxed font-medium">
-              Your intelligent research assistant. Drop in dense lectures, PDFs, videos, or massive Wikipedia articles and get structured study materials instantly.
+              Analyze documents using the world's most powerful AI models. Switch between Gemini, Claude, and Llama to get the most accurate research insights.
             </p>
           </motion.div>
         )}
@@ -543,7 +573,7 @@ export default function Home() {
                     </div>
                     {urlInput.includes('youtube.com') || urlInput.includes('youtu.be') ? (
                       <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 flex gap-3 items-start">
-                        <Youtube className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        <Video className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                         <p className="text-xs text-amber-200/90 font-medium leading-relaxed">
                           YouTube link detected! We'll try to extract the transcript. For high-precision notes (visuals + audio), uploading the video file in the <strong>Upload File</strong> tab is recommended.
                         </p>

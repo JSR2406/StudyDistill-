@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       const result = await summarizeTextWithGemini(text, mode)
       return NextResponse.json(result)
     } else {
-      const result = await summarizeTextWithOpenRouter(text, mode)
+      const result = await summarizeTextWithOpenRouter(text, mode, body.model)
       return NextResponse.json(result)
     }
   } catch (err) {

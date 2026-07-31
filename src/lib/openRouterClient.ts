@@ -15,9 +15,9 @@ import { getSystemPrompt, QA_SYSTEM_PROMPT, buildQAUserMessage } from './prompts
 import { parseStudyResult } from './parseResult'
 import { chunkText } from './chunkText'
 
-// Preferred models on OpenRouter
-const SUMMARIZE_MODEL = 'google/gemini-2.0-flash-001'
-const QA_MODEL = 'google/gemini-2.0-flash-001'
+// Preferred default models on OpenRouter
+const DEFAULT_SUMMARIZE_MODEL = 'google/gemini-2.0-flash-001'
+const DEFAULT_QA_MODEL = 'google/gemini-2.0-flash-001'
 
 function getClient(): OpenAI {
   const apiKey = process.env.OPENROUTER_API_KEY
@@ -57,16 +57,17 @@ async function callOpenRouter(
  */
 export async function summarizeTextWithOpenRouter(
   text: string,
-  mode: Mode
+  mode: Mode,
+  model: string = DEFAULT_SUMMARIZE_MODEL
 ): Promise<StudyDistillResult> {
   const client = getClient()
   const systemPrompt = getSystemPrompt(mode)
 
   const chunks = chunkText(text, 200000)
-  console.log(`[OpenRouter] Summarizing ${chunks.length} chunk(s), mode=${mode}`)
+  console.log(`[OpenRouter] Summarizing ${chunks.length} chunk(s), mode=${mode}, model=${model}`)
 
   if (chunks.length === 1) {
-    const raw = await callOpenRouter(client, systemPrompt, `Content to analyze:\n\n${chunks[0]}`, SUMMARIZE_MODEL)
+    const raw = await callOpenRouter(client, systemPrompt, `Content to analyze:\n\n${chunks[0]}`, model)
     return parseStudyResult(raw)
   }
 
@@ -77,7 +78,7 @@ export async function summarizeTextWithOpenRouter(
       client,
       systemPrompt,
       `This is part ${i + 1} of ${chunks.length}. Summarize the content:\n\n${chunks[i]}`,
-      SUMMARIZE_MODEL
+      model
     )
     const parsed = parseStudyResult(raw)
     chunkSummaries.push(
@@ -89,23 +90,23 @@ export async function summarizeTextWithOpenRouter(
   const mergeSystemPrompt = getSystemPrompt(mode)
   const mergePrompt = `Below are summaries of different parts of the same document. Combine them into one coherent, structured study summary.\n\n${chunkSummaries.map((s, i) => `--- Part ${i + 1} ---\n${s}`).join('\n\n')}`
 
-  const mergeRaw = await callOpenRouter(client, mergeSystemPrompt, mergePrompt, SUMMARIZE_MODEL, 0.2)
+  const mergeRaw = await callOpenRouter(client, mergeSystemPrompt, mergePrompt, model, 0.2)
   return parseStudyResult(mergeRaw)
 }
 
 /**
  * Answer a question using OpenRouter with the provided context.
  */
-export async function qaWithOpenRouter(context: string, question: string, mode: Mode): Promise<string> {
+export async function qaWithOpenRouter(context: string, question: string, mode: Mode, model: string = DEFAULT_QA_MODEL): Promise<string> {
   const client = getClient()
 
-  console.log(`[OpenRouter] Q&A — question="${question.slice(0, 80)}..."`)
+  console.log(`[OpenRouter] Q&A — question="${question.slice(0, 80)}...", model=${model}`)
 
   const answer = await callOpenRouter(
     client,
     QA_SYSTEM_PROMPT,
     buildQAUserMessage(context, question),
-    QA_MODEL,
+    model,
     0.2
   )
 

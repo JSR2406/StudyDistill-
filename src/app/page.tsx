@@ -96,7 +96,7 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
   const [qaAnswer, setQaAnswer] = useState<string | null>(null)
   const [qaError, setQaError] = useState<string | null>(null)
   const [provider, setProvider] = useState<Provider>('openrouter')
-  const [selectedModel, setSelectedModel] = useState<LLMModel>('google/gemini-2.0-flash-001')
+  const [selectedModel, setSelectedModel] = useState<LLMModel>('meta-llama/llama-3.3-70b-instruct')
 
   const context = [
     result.summary,
@@ -307,7 +307,7 @@ function ResultCard({ result, onReset }: { result: ExtendedResult; onReset: () =
 export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>('upload')
   const [provider, setProvider] = useState<Provider>('openrouter')
-  const [selectedModel, setSelectedModel] = useState<LLMModel>('google/gemini-2.0-flash-001')
+  const [selectedModel, setSelectedModel] = useState<LLMModel>('meta-llama/llama-3.3-70b-instruct')
   const [mode, setMode] = useState<Mode>('lecture')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<ExtendedResult | null>(null)
@@ -363,8 +363,12 @@ export default function Home() {
   }
 
   const handleUploadSubmit = () => {
+    if (!selectedFile) return
     const fd = new FormData()
-    fd.append('file', selectedFile); fd.append('provider', provider); fd.append('mode', mode); fd.append('model', selectedModel)
+    fd.append('file', selectedFile)
+    fd.append('provider', provider)
+    fd.append('mode', mode)
+    fd.append('model', selectedModel)
     submit('/api/summarize/pdf', fd, true)
   }
   const handleTextSubmit = () => {
@@ -425,7 +429,7 @@ export default function Home() {
           <motion.div key="hero" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             transition={{ duration: 0.5, ease: "easeOut" }} className="text-center space-y-5 pb-10">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-semibold text-zinc-300 backdrop-blur-md mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Powered by Gemini 2.0 Flash
+              <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Multi-LLM · OpenRouter Powered
             </div>
             <h1 className="text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.1] text-balance">
               Multi-LLM <br className="hidden md:block"/>

@@ -16,8 +16,8 @@ import { parseStudyResult } from './parseResult'
 import { chunkText } from './chunkText'
 
 // Preferred default models on OpenRouter
-const DEFAULT_SUMMARIZE_MODEL = 'google/gemini-2.0-flash-001'
-const DEFAULT_QA_MODEL = 'google/gemini-2.0-flash-001'
+const DEFAULT_SUMMARIZE_MODEL = 'meta-llama/llama-3.3-70b-instruct'
+const DEFAULT_QA_MODEL = 'meta-llama/llama-3.3-70b-instruct'
 
 function getClient(): OpenAI {
   const apiKey = process.env.OPENROUTER_API_KEY

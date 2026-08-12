@@ -16,7 +16,7 @@ import { StudyDistillResult, Mode } from '@/types'
 import { getSystemPrompt, QA_SYSTEM_PROMPT, buildQAUserMessage } from './prompts'
 import { parseStudyResult } from './parseResult'
 
-const MODEL = 'gemini-2.0-flash'
+const MODEL = 'gemini-2.5-flash'
 
 function getClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY

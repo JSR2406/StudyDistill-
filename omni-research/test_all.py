@@ -17,7 +17,7 @@ class TestResearchAssistant(unittest.TestCase):
         if os.path.exists(self.test_output_dir):
             shutil.rmtree(self.test_output_dir)
 
-    @patch('tools.llm_client.LLMClient')
+    @patch('orchestration.pipeline.LLMClient')
     def test_pipeline_execution(self, MockLLM):
         # Setup mock responses
         mock_llm = MockLLM.return_value
@@ -28,13 +28,15 @@ class TestResearchAssistant(unittest.TestCase):
         ]
         
         pipeline = ResearchPipeline(provider="openai")
-        results = pipeline.execute("Quantum Computing")
+        results = pipeline.execute("Quantum Computing", "SOURCE: Example\n\nSOURCE CONTENT:\nQubit context")
         
         self.assertEqual(results['topic'], "Quantum Computing")
         self.assertEqual(results['research'], "Mock Research Data")
         self.assertIsInstance(results['analysis'], dict)
         self.assertEqual(results['analysis']['themes'][0], "Theme 1")
         self.assertEqual(results['report'], "Mock Polished Report")
+        research_prompt = mock_llm.call_with_retry.call_args_list[0].args[0]
+        self.assertIn("Qubit context", research_prompt)
 
     def test_pdf_generation(self):
         from tools.pdf_gen import generate_pdf

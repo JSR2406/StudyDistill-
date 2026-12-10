@@ -30,6 +30,13 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# Python
+__pycache__/
+*.py[cod]
+omni-research/omni_research.log
+omni-research/output/
+omni-research/test_output/
+
 # env files (can opt-in for committing if needed)
 .env*
 

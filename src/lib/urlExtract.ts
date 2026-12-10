@@ -1,4 +1,5 @@
 import { YoutubeTranscript } from 'youtube-transcript';
+import { extractTextFromPdf } from '@/lib/pdfTextExtract';
 
 export interface UrlExtractResult {
   text: string
@@ -97,7 +98,7 @@ export async function extractTextFromUrl(rawUrl: string): Promise<UrlExtractResu
       signal: controller.signal,
       headers: {
         'User-Agent': 'StudyDistill/1.0 (study assistant bot; +https://studydistill.app)',
-        Accept: 'text/html,application/xhtml+xml',
+        Accept: 'text/html,application/xhtml+xml,text/plain,application/pdf',
         'Accept-Language': 'en-US,en;q=0.9',
       },
     })
@@ -114,9 +115,25 @@ export async function extractTextFromUrl(rawUrl: string): Promise<UrlExtractResu
   }
 
   const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('application/pdf')) {
+    const { text } = await extractTextFromPdf(
+      Buffer.from(await response.arrayBuffer())
+    )
+    if (!text.trim()) {
+      throw new Error('Could not extract text from the linked PDF. It may be image-only or encrypted.')
+    }
+    const title = url.pathname.split('/').filter(Boolean).pop() || url.hostname
+    return {
+      text,
+      title,
+      url: url.toString(),
+      wordCount: text.split(/\s+/).filter(Boolean).length,
+    }
+  }
+
   if (!contentType.includes('text/html') && !contentType.includes('text/plain')) {
     throw new Error(
-      `URL content type "${contentType}" is not supported. Only HTML and plain text pages can be extracted.`
+      `URL content type "${contentType}" is not supported. Only HTML, plain text, and PDF pages can be extracted.`
     )
   }
 

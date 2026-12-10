@@ -1,17 +1,6 @@
-/**
- * pdfTextExtract.ts
- * Extracts plain text from a PDF buffer using pdf-parse.
- * Used by the OpenRouter path (Gemini uses native PDF bytes).
- */
-
-// pdf-parse ships CommonJS; use createRequire to import it safely in ESM context
-import { createRequire } from 'module'
-const require = createRequire(import.meta.url)
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const pdfParse = require('pdf-parse') as (
-  buffer: Buffer,
-  options?: object
-) => Promise<{ text: string; numpages: number; info: Record<string, unknown> }>
+import path from 'path'
+import { pathToFileURL } from 'url'
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 export interface PdfExtractResult {
   text: string
@@ -20,10 +9,42 @@ export interface PdfExtractResult {
 }
 
 export async function extractTextFromPdf(buffer: Buffer): Promise<PdfExtractResult> {
-  const data = await pdfParse(buffer)
-  return {
-    text: data.text,
-    numPages: data.numpages,
-    info: (data.info || {}) as Record<string, unknown>,
+  const standardFontDataUrl =
+    pathToFileURL(
+      path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'standard_fonts') + path.sep
+    ).href
+  const loadingTask = getDocument({
+    data: new Uint8Array(buffer),
+    standardFontDataUrl,
+  })
+
+  try {
+    const pdf = await loadingTask.promise
+    const pageTexts: string[] = []
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber)
+      const textContent = await page.getTextContent()
+      pageTexts.push(
+        textContent.items
+          .map((item) => {
+            if (!('str' in item)) return ''
+            return item.hasEOL ? `${item.str}\n` : item.str
+          })
+          .join(' ')
+      )
+    }
+
+    const metadata = await pdf.getMetadata()
+
+    return {
+      text: pageTexts.join('\n\n').trim(),
+      numPages: pdf.numPages,
+      info: metadata.info
+        ? metadata.info as Record<string, unknown>
+        : {},
+    }
+  } finally {
+    await loadingTask.destroy()
   }
 }

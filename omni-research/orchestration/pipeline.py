@@ -10,7 +10,7 @@ class ResearchPipeline:
         self.analyzer = AnalysisAgent(self.llm)
         self.writer = WritingAgent(self.llm)
 
-    def execute(self, topic: str) -> Dict[str, Any]:
+    def execute(self, topic: str, source_context: str = None) -> Dict[str, Any]:
         results = {"topic": topic}
         
         with Progress(
@@ -21,7 +21,7 @@ class ResearchPipeline:
             
             # Step 1: Research
             progress.add_task(description="[cyan]Phase 1: Researching topic...[/cyan]", total=None)
-            research_data = self.researcher.run(topic)
+            research_data = self.researcher.run(topic, source_context)
             results["research"] = research_data
             
             # Step 2: Analysis

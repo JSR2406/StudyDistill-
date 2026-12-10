@@ -1,15 +1,15 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, type ComponentProps } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Search, Sparkles, Cpu, Loader2, Brain, Terminal,
-  ChevronRight, FileText, Download, CheckCircle2,
-  AlertCircle, History, Zap, Shield, Globe
+  Search, Sparkles, Loader2, Brain, Terminal,
+  FileText, AlertCircle, Zap, Shield, Globe, Upload, X
 } from 'lucide-react'
 import Link from 'next/link'
 
 const cn = (...c: (string | boolean | undefined)[]) => c.filter(Boolean).join(' ')
+type SourceMode = 'none' | 'url' | 'file'
 
 const MODELS = [
   { id: 'openrouter', name: 'OpenRouter (Flash)', icon: '⚡', color: 'text-indigo-400' },
@@ -22,29 +22,64 @@ export default function ResearchPage() {
   const [provider, setProvider] = useState('openrouter')
   const [isRunning, setIsRunning] = useState(false)
   const [logs, setLogs] = useState<string[]>([])
-  const [results, setResults] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  const [sourceMode, setSourceMode] = useState<SourceMode>('none')
+  const [sourceUrl, setSourceUrl] = useState('')
+  const [sourceFile, setSourceFile] = useState<File | null>(null)
+  const sourceFileInputRef = useRef<HTMLInputElement>(null)
   const logEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [logs])
 
+  const canStart = !!topic.trim() &&
+    (sourceMode === 'none' ||
+      (sourceMode === 'url' && !!sourceUrl.trim()) ||
+      (sourceMode === 'file' && !!sourceFile))
+
   const startResearch = async () => {
     if (!topic.trim()) return
+    if (sourceMode === 'url' && !sourceUrl.trim()) {
+      setError('Enter a URL to extract source details.')
+      return
+    }
+    if (sourceMode === 'file' && !sourceFile) {
+      setError('Choose a document or text file to extract source details.')
+      return
+    }
+
     setIsRunning(true)
     setLogs(['Initializing Research Engine...'])
-    setResults(null)
     setError(null)
 
     try {
+      let body: BodyInit
+      let headers: HeadersInit | undefined
+      if (sourceMode === 'url') {
+        body = JSON.stringify({ topic, provider, url: sourceUrl.trim() })
+        headers = { 'Content-Type': 'application/json' }
+      } else if (sourceMode === 'file' && sourceFile) {
+        const formData = new FormData()
+        formData.append('topic', topic)
+        formData.append('provider', provider)
+        formData.append('file', sourceFile)
+        body = formData
+      } else {
+        body = JSON.stringify({ topic, provider })
+        headers = { 'Content-Type': 'application/json' }
+      }
+
       const response = await fetch('/api/research', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic, provider }),
+        headers,
+        body,
       })
 
-      if (!response.ok) throw new Error('Failed to start research')
+      if (!response.ok) {
+        const data = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(data?.error ?? 'Failed to start research')
+      }
 
       const reader = response.body?.getReader()
       if (!reader) throw new Error('No response body')
@@ -53,16 +88,21 @@ export default function ResearchPage() {
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
-        
-        const chunk = decoder.decode(value)
+
+        const chunk = decoder.decode(value, { stream: true })
         setLogs(prev => [...prev, ...chunk.split('\n').filter(line => line.trim())])
+      }
+      const finalChunk = decoder.decode()
+      if (finalChunk) {
+        setLogs(prev => [...prev, ...finalChunk.split('\n').filter(line => line.trim())])
       }
 
       setIsRunning(false)
-    } catch (err: any) {
-      setError(err.message)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unexpected research error')
       setIsRunning(false)
     }
+
   }
 
   return (
@@ -141,13 +181,101 @@ export default function ResearchPage() {
               </select>
               <button 
                 onClick={startResearch}
-                disabled={isRunning || !topic.trim()}
+                disabled={isRunning || !canStart}
                 className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-8 py-3.5 rounded-[1.5rem] font-bold text-sm transition-all shadow-lg shadow-indigo-600/20 flex items-center gap-2"
               >
                 {isRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                 {isRunning ? 'Deploying...' : 'Start Research'}
               </button>
             </div>
+          </div>
+          <div className="relative px-4 pb-4 md:px-6">
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/5 bg-black/20 p-2">
+              {([
+                { id: 'none', label: 'Topic only' },
+                { id: 'url', label: 'Web link' },
+                { id: 'file', label: 'Document / file' },
+              ] as const).map((source) => (
+                <button
+                  key={source.id}
+                  type="button"
+                  onClick={() => {
+                    setSourceMode(source.id)
+                    setError(null)
+                  }}
+                  className={cn(
+                    'rounded-xl px-3 py-2 text-xs font-bold transition-colors',
+                    sourceMode === source.id
+                      ? 'bg-indigo-500/20 text-indigo-300'
+                      : 'text-zinc-500 hover:text-zinc-300'
+                  )}
+                >
+                  {source.label}
+                </button>
+              ))}
+            </div>
+
+            {sourceMode === 'url' && (
+              <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 px-4">
+                <Globe className="w-4 h-4 shrink-0 text-zinc-500" />
+                <input
+                  type="url"
+                  value={sourceUrl}
+                  onChange={(e) => setSourceUrl(e.target.value)}
+                  placeholder="https://example.com/article-or-pdf"
+                  className="w-full bg-transparent py-3 text-sm text-zinc-200 placeholder:text-zinc-600 focus:outline-none"
+                  aria-label="Research source URL"
+                />
+              </div>
+            )}
+
+            {sourceMode === 'file' && (
+              <div className="mt-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
+                <input
+                  ref={sourceFileInputRef}
+                  type="file"
+                  accept=".pdf,.txt,.md,.csv,.json,.html,.htm,.xml,.rtf,application/pdf,text/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) {
+                      setSourceFile(file)
+                      setError(null)
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => sourceFileInputRef.current?.click()}
+                  className="flex items-center gap-2 rounded-xl bg-indigo-500/10 px-4 py-2 text-xs font-bold text-indigo-300 hover:bg-indigo-500/20"
+                >
+                  <Upload className="w-4 h-4" />
+                  {sourceFile ? 'Replace file' : 'Choose document'}
+                </button>
+                {sourceFile ? (
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                    <span className="truncate text-xs text-zinc-400">{sourceFile.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSourceFile(null)}
+                      className="text-zinc-500 hover:text-red-300"
+                      aria-label="Remove source file"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs text-zinc-600">PDF or plain-text document, up to 20 MB</span>
+                )}
+              </div>
+            )}
+
+            {error && (
+              <div className="mt-3 flex items-start gap-2 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                <AlertCircle className="mt-0.5 w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
           </div>
         </motion.div>
 
@@ -205,7 +333,7 @@ export default function ResearchPage() {
   )
 }
 
-function BriefcaseIcon(props: any) {
+function BriefcaseIcon(props: ComponentProps<'svg'>) {
   return (
     <svg {...props} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
   )

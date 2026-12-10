@@ -17,7 +17,8 @@ console = Console()
 @click.argument('topic')
 @click.option('--provider', default='openai', help='LLM Provider (openai, gemini, mistral)')
 @click.option('--output-dir', default='output', help='Directory to save results')
-def main(topic, provider, output_dir):
+@click.option('--context-file', default=None, help='Optional UTF-8 text file containing source document/link context')
+def main(topic, provider, output_dir, context_file):
     """
     OmniResearch AI - Modular Multi-Agent Research Assistant
     
@@ -33,11 +34,16 @@ def main(topic, provider, output_dir):
     console.print("-" * 40)
 
     try:
+        source_context = None
+        if context_file:
+            with open(context_file, "r", encoding="utf-8") as file:
+                source_context = file.read().strip()
+
         # Initialize Pipeline
         pipeline = ResearchPipeline(provider=provider)
         
         # Execute Pipeline
-        results = pipeline.execute(topic)
+        results = pipeline.execute(topic, source_context)
         
         # Export Results
         ensure_output_dir(output_dir)

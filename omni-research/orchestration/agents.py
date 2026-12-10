@@ -11,9 +11,21 @@ class BaseAgent(ABC):
         pass
 
 class ResearchAgent(BaseAgent):
-    def run(self, topic: str) -> str:
+    def run(self, topic: str, source_context: str = None) -> str:
         system_prompt = "You are an expert Research Agent. Your goal is to gather comprehensive, structured insights about a topic."
-        prompt = f"Conduct a detailed research on the following topic: {topic}. Provide a structured outline of key facts, history, current trends, and significant data points."
+        context_section = ""
+        if source_context:
+            context_section = (
+                "\n\nUse the following extracted source context as primary evidence. "
+                "Do not invent details that are not supported by it, but you may use your knowledge "
+                "to explain or connect the source details.\n\n"
+                f"{source_context}"
+            )
+        prompt = (
+            f"Conduct a detailed research on the following topic: {topic}. "
+            "Provide a structured outline of key facts, history, current trends, and significant data points."
+            f"{context_section}"
+        )
         return self.llm.call_with_retry(prompt, system_prompt)
 
 class AnalysisAgent(BaseAgent):

@@ -1,6 +1,6 @@
 import path from 'path'
 import { pathToFileURL } from 'url'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 export interface PdfExtractResult {
   text: string
@@ -9,6 +9,17 @@ export interface PdfExtractResult {
 }
 
 export async function extractTextFromPdf(buffer: Buffer): Promise<PdfExtractResult> {
+  GlobalWorkerOptions.workerSrc = pathToFileURL(
+    path.join(
+      process.cwd(),
+      'node_modules',
+      'pdfjs-dist',
+      'legacy',
+      'build',
+      'pdf.worker.mjs'
+    )
+  ).href
+
   const standardFontDataUrl =
     pathToFileURL(
       path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'standard_fonts') + path.sep

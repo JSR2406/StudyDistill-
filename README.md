@@ -1,5 +1,28 @@
+# StudyDistill · Source-Grounded AI Research Workspace
+
+`Next.js` · `TypeScript` · `React` · `Python` · `Document Extraction` · `LLM orchestration`
+
 StudyDistill is a Next.js research workspace that can ground an autonomous research
 run in uploaded documents or public links.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Research question + source] --> W[Next.js workspace]
+    W --> E[Source extraction]
+    E --> P[OmniResearch Python pipeline]
+    P --> R[Research output]
+```
+
+| Layer | Source |
+| --- | --- |
+| App and routes | [`src/app/`](src/app) |
+| Source-handling utilities | [`src/lib/`](src/lib) |
+| Research runner | [`omni-research/main.py`](omni-research/main.py) |
+| Pipeline orchestration | [`omni-research/orchestration/`](omni-research/orchestration) |
+| Research tools | [`omni-research/tools/`](omni-research/tools) |
+| Demo and tests | [`demo/`](demo), [`omni-research/test_all.py`](omni-research/test_all.py) |
 
 ## Source extraction
 
@@ -32,7 +55,7 @@ choose **Web link** and paste one of the URLs above.
 
 ## Getting Started
 
-First, run the development server:
+Install dependencies with `npm ci` and inspect [the Python pipeline guide](omni-research/README.md). Then run the development server:
 
 ```bash
 npm run dev
@@ -56,3 +79,7 @@ on Windows or `python3` on other systems.
 
 The app is deployed through the repository's configured hosting provider. Pushes
 to the configured deployment branch update the deployed version.
+
+## Validation and contributions
+
+Use the included demo PDF and a public sample URL to compare extracted content and research output. The package defines `npm run lint` and `npm run build` for frontend checks; the Python pipeline includes its own tests. A grounded answer can still be incomplete or inaccurate—check cited evidence before relying on a report. Keep uploaded material and provider credentials private.

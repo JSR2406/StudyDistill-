@@ -1,4 +1,4 @@
-import { YoutubeTranscript } from 'youtube-transcript';
+import { fetchPublicUrl, validateUrl } from '@/lib/safeUrlFetch.mjs';
 import { extractTextFromPdf } from '@/lib/pdfTextExtract';
 
 export interface UrlExtractResult {
@@ -8,11 +8,6 @@ export interface UrlExtractResult {
   wordCount: number
 }
 
-function getYoutubeVideoId(url: string): string | null {
-  const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-  const match = url.match(regExp);
-  return (match && match[2].length === 11) ? match[2] : null;
-}
 
 // Very lightweight HTML → text stripper (no heavy deps)
 function stripHtml(html: string): string {
@@ -55,69 +50,16 @@ function extractTitle(html: string): string {
 }
 
 export async function extractTextFromUrl(rawUrl: string): Promise<UrlExtractResult> {
-  const trimmedUrl = rawUrl.trim();
-  const videoId = getYoutubeVideoId(trimmedUrl);
-
-  if (videoId) {
-    try {
-      console.log('Fetching transcript for Video ID:', videoId);
-      const transcriptChunks = await YoutubeTranscript.fetchTranscript(videoId);
-      
-      if (transcriptChunks && transcriptChunks.length > 0) {
-        const fullTranscript = transcriptChunks.map(c => c.text).join(' ');
-        return {
-          text: `[YouTube High-Precision Transcript]\n\n${fullTranscript}`,
-          title: `YouTube Video (${videoId})`,
-          url: trimmedUrl,
-          wordCount: fullTranscript.split(/\s+/).filter(Boolean).length
-        };
-      }
-    } catch (err) {
-      console.error('YouTube transcript fetch failed:', err);
-      // We don't throw here, we fall back to meta-scraping
-    }
+  const initialUrl = validateUrl(rawUrl.trim())
+  // The third-party transcript client bypasses the bounded/pinned transport.
+  // Do not silently send requests through it; allow transcript text paste instead.
+  if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'].includes(initialUrl.hostname)) {
+    throw new Error('URL video transcripts are temporarily unsupported; paste the transcript as text instead.')
   }
-
-  // Validate URL
-  let url: URL
-  try {
-    url = new URL(trimmedUrl)
-  } catch {
-    throw new Error('Invalid URL. Please include http:// or https://')
-  }
-  if (!['http:', 'https:'].includes(url.protocol)) {
-    throw new Error('Only http and https URLs are supported.')
-  }
-
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 15_000)
-
-  let response: Response
-  try {
-    response = await fetch(url.toString(), {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'StudyDistill/1.0 (study assistant bot; +https://studydistill.app)',
-        Accept: 'text/html,application/xhtml+xml,text/plain,application/pdf',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-    })
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    if (msg.includes('abort')) throw new Error('Request timed out after 15 seconds.')
-    throw new Error(`Failed to fetch URL: ${msg}`)
-  } finally {
-    clearTimeout(timeout)
-  }
-
-  if (!response.ok) {
-    throw new Error(`URL returned HTTP ${response.status}: ${response.statusText}`)
-  }
-
-  const contentType = response.headers.get('content-type') ?? ''
+  const { body, contentType, url } = await fetchPublicUrl(initialUrl.href)
   if (contentType.includes('application/pdf')) {
     const { text } = await extractTextFromPdf(
-      Buffer.from(await response.arrayBuffer())
+      body
     )
     if (!text.trim()) {
       throw new Error('Could not extract text from the linked PDF. It may be image-only or encrypted.')
@@ -131,17 +73,17 @@ export async function extractTextFromUrl(rawUrl: string): Promise<UrlExtractResu
     }
   }
 
-  if (!contentType.includes('text/html') && !contentType.includes('text/plain')) {
+  if (!contentType.includes('text/html') && !contentType.includes('text/plain') && !contentType.includes('application/xhtml+xml')) {
     throw new Error(
       `URL content type "${contentType}" is not supported. Only HTML, plain text, and PDF pages can be extracted.`
     )
   }
 
-  const html = await response.text()
+  const html = body.toString('utf8')
   const title = extractTitle(html)
   const text = stripHtml(html)
 
-  if (text.length < 100 && !videoId) {
+  if (text.length < 100) {
     throw new Error('Could not extract meaningful text from this URL. It may require JavaScript to render.')
   }
 

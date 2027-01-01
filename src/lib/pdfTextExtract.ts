@@ -9,6 +9,7 @@ export interface PdfExtractResult {
 }
 
 export async function extractTextFromPdf(buffer: Buffer): Promise<PdfExtractResult> {
+  if (buffer.length > 20 * 1024 * 1024) throw new Error('PDF exceeds the 20 MB limit.')
   GlobalWorkerOptions.workerSrc = pathToFileURL(
     path.join(
       process.cwd(),
@@ -31,19 +32,23 @@ export async function extractTextFromPdf(buffer: Buffer): Promise<PdfExtractResu
 
   try {
     const pdf = await loadingTask.promise
+    if (pdf.numPages > 200) throw new Error('PDF exceeds the 200-page extraction limit.')
     const pageTexts: string[] = []
+    let characters = 0
 
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber)
       const textContent = await page.getTextContent()
-      pageTexts.push(
-        textContent.items
+      const pageText = textContent.items
           .map((item) => {
             if (!('str' in item)) return ''
             return item.hasEOL ? `${item.str}\n` : item.str
           })
           .join(' ')
-      )
+      characters += pageText.length
+      if (characters > 500_000) throw new Error('PDF exceeds the text extraction limit.')
+      pageTexts.push(pageText)
+      page.cleanup()
     }
 
     const metadata = await pdf.getMetadata()

@@ -22,6 +22,12 @@ const SUPPORTED_MIMES = ['application/pdf', 'video/mp4', 'video/mpeg', 'video/qu
 
 export async function POST(req: NextRequest) {
   try {
+    // Fail early when the transport declares an oversized multipart body.
+    // File-level checks still apply after parsing; the platform must cap ingress too.
+    const declared = req.headers.get('content-length')
+    if (declared && (!/^\d+$/.test(declared) || Number(declared) > 21 * 1024 * 1024)) {
+      return NextResponse.json({ error: 'Upload too large.' }, { status: 413 })
+    }
     const formData = await req.formData()
 
     const file = formData.get('file') as File | null
@@ -46,7 +52,7 @@ export async function POST(req: NextRequest) {
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
 
-    console.log(`[/api/summarize/pdf] provider=${provider}, mode=${mode}, size=${buffer.length}B, file="${file.name}", type="${file.type}"`)
+    console.log(`[/api/summarize/pdf] provider=${provider}, mode=${mode}, size=${buffer.length}B`)
 
     if (provider === 'gemini') {
       const result = await summarizeMediaWithGemini(buffer, file.name, file.type, mode!)
@@ -74,7 +80,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    console.error('[/api/summarize/pdf] Error:', message)
+    console.error('[/api/summarize/pdf] Request failed')
     let userFriendlyError = 'Failed to summarize PDF.'
     
     // Check if it's a Gemini Quota Exceeded error
@@ -82,6 +88,6 @@ export async function POST(req: NextRequest) {
       userFriendlyError = 'Google Gemini API free tier quota exceeded! Please switch to the "OpenRouter" provider tab at the top to continue summarizing.'
     }
 
-    return NextResponse.json({ error: userFriendlyError, details: message }, { status: 500 })
+    return NextResponse.json({ error: userFriendlyError }, { status: 500 })
   }
 }

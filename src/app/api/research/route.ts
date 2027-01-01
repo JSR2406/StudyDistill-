@@ -105,7 +105,7 @@ async function buildContext(request: ResearchRequest): Promise<{ context: string
     const result = await extractTextFromUrl(request.url);
     return {
       context: truncateContext(result.text),
-      label: result.title ? `${result.title} (${result.url})` : result.url,
+      label: new URL(result.url).origin,
     };
   }
 
@@ -209,13 +209,13 @@ export async function POST(req: NextRequest) {
 
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('[/api/research] Error:', message);
+    console.error('[/api/research] Request failed');
     const isInvalidRequest =
       message.includes('required') ||
       message.includes('Unsupported') ||
       message.includes('too large') ||
       message.includes('either a URL') ||
-      message.includes('Invalid URL') ||
+      message.includes('URL') ||
       message.includes('Only http') ||
       message.includes('Could not extract') ||
       message.includes('empty') ||

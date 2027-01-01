@@ -32,12 +32,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid mode. Must be "lecture" or "paper".' }, { status: 400 })
     }
 
-    console.log(`[/api/summarize/url] Fetching: ${url}, provider=${provider}, mode=${mode}`)
+    console.log('[/api/summarize/url] Fetch requested')
 
     // Step 1: Extract text from URL
     const { text, title, wordCount } = await extractTextFromUrl(url)
 
-    console.log(`[/api/summarize/url] Extracted ${wordCount} words, title="${title}"`)
+    console.log(`[/api/summarize/url] Extracted ${wordCount} words`)
 
     // Step 2: Summarize
     let result
@@ -53,9 +53,9 @@ export async function POST(req: NextRequest) {
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    console.error('[/api/summarize/url] Error:', message)
+    console.error('[/api/summarize/url] Request failed')
 
-    let userFriendlyError = message
+    let userFriendlyError = 'Failed to summarize URL.'
     if (message.includes('429') && message.toLowerCase().includes('quota')) {
       userFriendlyError = 'Google Gemini API free tier quota exceeded! Please switch to the "OpenRouter" provider tab at the top to continue.'
     }
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       message.includes('extract')
 
     return NextResponse.json(
-      { error: userFriendlyError },
+      { error: isExtractionError ? message : userFriendlyError },
       { status: isExtractionError ? 422 : 500 }
     )
   }

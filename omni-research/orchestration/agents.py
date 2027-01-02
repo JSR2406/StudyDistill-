@@ -33,7 +33,7 @@ class AnalysisAgent(BaseAgent):
         system_prompt = "You are an Analytical Specialist. Your goal is to extract key themes, insights, and critical conclusions in JSON format."
         prompt = (
             "Analyze the following research data and extract exactly 5 key themes and 5 critical insights.\n"
-            "Return the result as a raw JSON object with the following keys: 'themes' (list of strings) and 'insights' (list of strings).\n"
+            "Retain supplied page/passage labels attached to source-supported facts; do not invent citations. Return the result as a raw JSON object with the following keys: 'themes' (list of strings) and 'insights' (list of strings).\n"
             "Do not include any other text in your response.\n\n"
             f"Data: {research_data}"
         )
@@ -60,7 +60,7 @@ class WritingAgent(BaseAgent):
         
         prompt = (
             "Based on the following analysis results, write a polished, professional report. "
-            "Include an Executive Summary, Key Themes section, Critical Insights section, and a Conclusion.\n\n"
+            "Include an Executive Summary, Key Themes section, Critical Insights section, and a Conclusion. Preserve source page or passage labels exactly and distinguish unsupported/background claims; never invent citations.\n\n"
             "Key Themes:\n" + themes + "\n\n"
             "Critical Insights:\n" + insights
         )

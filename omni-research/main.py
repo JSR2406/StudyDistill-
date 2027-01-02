@@ -47,6 +47,10 @@ def main(topic, provider, output_dir, context_file, preview_only):
         # Execute Pipeline
         results = pipeline.execute(topic, source_context)
         
+        if results.get('status') == 'insufficient_evidence':
+            console.print('Insufficient matching source evidence. Refine the topic or choose a different source.', markup=False)
+            sys.exit(2)
+        console.print('Evidence mode: ' + results.get('status', 'unknown'), markup=False)
         if preview_only:
             console.print("Research preview; no report files saved.", markup=False)
             console.print("Themes: " + ", ".join(results["analysis"]["themes"]), markup=False)

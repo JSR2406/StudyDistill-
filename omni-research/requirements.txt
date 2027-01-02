@@ -8,3 +8,8 @@ reportlab>=4.0.0
 python-docx>=1.0.0
 pydantic>=2.0.0
 requests>=2.31.0
+
+# Typed graph and Runnable integration; tracing disabled per invocation.
+langgraph>=1.0,<2
+langchain-core>=1.0,<2
+langsmith>=0.3,<1

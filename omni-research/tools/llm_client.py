@@ -82,7 +82,7 @@ class LLMClient:
                     )
                 return chat_response.choices[0].message.content
         except Exception as e:
-            logger.error(f"Error during {self.provider} generation: {e}")
+            logger.error("Provider generation failed")
             raise e
 
     def call_with_retry(self, prompt: str, system_prompt: str = "", retries: int = 3, delay: int = 2) -> str:

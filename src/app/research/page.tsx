@@ -5,7 +5,7 @@ import StudioNav from '../StudioNav'
 type SourceMode='none'|'url'|'file'
 type RunState='idle'|'running'|'complete'|'failed'|'cancelled'
 const providers=[['openrouter','OpenRouter'],['gemini','Gemini'],['openai','OpenAI']]
-const validUrl=(value:string)=>{try{let u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password}catch{return false}}
+const validUrl=(value:string)=>{try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password}catch{return false}}
 export default function ResearchPage(){
   const [topic,setTopic]=useState('')
   const [provider,setProvider]=useState('openrouter')

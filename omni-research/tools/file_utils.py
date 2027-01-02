@@ -26,7 +26,8 @@ def get_logger(name: str):
         logger.addHandler(ch)
         
         # File handler
-        fh = logging.FileHandler("omni_research.log")
-        fh.setFormatter(formatter)
-        logger.addHandler(fh)
+        if os.getenv("STUDYDISTILL_PREVIEW_ONLY") != "1":
+            fh = logging.FileHandler("omni_research.log")
+            fh.setFormatter(formatter)
+            logger.addHandler(fh)
     return logger

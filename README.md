@@ -32,7 +32,7 @@ The Deep Research page accepts:
 - Plain-text documents (`.txt`, `.md`, `.csv`, `.json`, `.html`, `.htm`, `.xml`, `.rtf`)
 - Public HTML or plain-text URLs
 - Public PDF URLs
-- YouTube URLs with available transcripts
+- Pasted YouTube transcript text (direct transcript retrieval is disabled)
 
 Uploaded and linked source text is extracted in the Next.js API route and passed to
 the OmniResearch Python pipeline as source context. The research agent uses that
@@ -73,12 +73,11 @@ source-grounded research demo.
 The OmniResearch Python pipeline requires Python and the provider API key
 configured in the environment (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, or
 `GEMINI_API_KEY`). Set `PYTHON_EXECUTABLE` if Python is not available as `python`
-on Windows or `python3` on other systems.
+on Windows or `python3` on other systems. Set `STUDYDISTILL_ENABLE_RESEARCH=1` only for an intentionally enabled private, trusted local run. Browser research displays a preview; local CLI retains its explicit JSON/PDF/DOCX export. See [research reliability and stack audit](docs/AGENTIC_RESEARCH_RELIABILITY.md).
 
 ## Learn More
 
-The app is deployed through the repository's configured hosting provider. Pushes
-to the configured deployment branch update the deployed version.
+A production release is not verified. Provider-backed web research is disabled unless the operator explicitly sets `STUDYDISTILL_ENABLE_RESEARCH=1` on a private trusted host. Public authentication, rate/spend limits, hard PDF sandboxing and real deployment evaluation remain release gates.
 
 ## Validation and contributions
 

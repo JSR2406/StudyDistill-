@@ -45,9 +45,10 @@ export async function extractTextFromPdf(buffer: Buffer): Promise<PdfExtractResu
             return item.hasEOL ? `${item.str}\n` : item.str
           })
           .join(' ')
-      characters += pageText.length
+      const markedPage = pageText.trim() ? `[PDF page ${pageNumber}]\n${pageText}` : ''
+      characters += markedPage.length + 2
       if (characters > 500_000) throw new Error('PDF exceeds the text extraction limit.')
-      pageTexts.push(pageText)
+      if (markedPage) pageTexts.push(markedPage)
       page.cleanup()
     }
 

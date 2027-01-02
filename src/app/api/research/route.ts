@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { spawn } from 'child_process';
+import { boundedResearchStream, readBoundedRequest, reserveResearchSlot } from '@/lib/boundedResearch.mjs';
 import path from 'path';
 import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
@@ -11,6 +11,8 @@ export const maxDuration = 120;
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_CONTEXT_CHARS = 200_000;
+const MAX_REQUEST_BYTES = 21 * 1024 * 1024;
+const ALLOWED_PROVIDERS = new Set(['openrouter', 'gemini', 'openai']);
 const TEXT_EXTENSIONS = ['.txt', '.md', '.csv', '.json', '.html', '.htm', '.xml', '.rtf'];
 
 interface ResearchRequest {
@@ -69,7 +71,7 @@ async function extractFileContext(file: File): Promise<{ context: string; label:
   };
 }
 
-async function parseRequest(req: NextRequest): Promise<ResearchRequest> {
+async function parseRequest(req: Request): Promise<ResearchRequest> {
   const contentType = req.headers.get('content-type') ?? '';
 
   if (contentType.includes('application/json')) {
@@ -119,113 +121,69 @@ async function buildContext(request: ResearchRequest): Promise<{ context: string
 async function createContextFile(context: string): Promise<{ contextFile: string; contextDir: string }> {
   const contextDir = await mkdtemp(path.join(tmpdir(), 'studydistill-research-'));
   const contextFile = path.join(contextDir, 'source-context.txt');
-  await writeFile(contextFile, context, 'utf8');
+  try {
+    await writeFile(contextFile, context, {encoding: 'utf8', mode: 0o600});
+  } catch (error) {
+    await rm(contextDir, { recursive: true, force: true });
+    throw error;
+  }
   return { contextFile, contextDir };
 }
 
 export async function POST(req: NextRequest) {
+  // An operator must deliberately enable provider-backed research on a private
+  // deployment. This is not a substitute for user authentication or quotas.
+  if (process.env.STUDYDISTILL_ENABLE_RESEARCH !== '1') {
+    return NextResponse.json({error: 'Provider-backed research is disabled on this host.'}, {status: 503});
+  }
+  const release = reserveResearchSlot();
+  if (!release) return NextResponse.json({error: 'Research capacity reached. Try again later.'}, {status: 429});
+  let contextFile: {contextFile: string; contextDir: string} | null = null;
+  let handedOff = false;
+  const cleanup = async () => {
+    try {
+      if (contextFile) await rm(contextFile.contextDir, {recursive: true, force: true});
+    } finally { release(); }
+  };
   try {
-    const request = await parseRequest(req);
+    const request = await parseRequest(await readBoundedRequest(req, MAX_REQUEST_BYTES));
     const topic = request.topic.trim();
     const provider = request.provider || 'openrouter';
-
-    if (!topic) {
-      return NextResponse.json({ error: 'Topic is required' }, { status: 400 });
+    if (!topic || topic.length > 500) {
+      return NextResponse.json({error: 'Topic must be between 1 and 500 characters.'}, {status: 400});
     }
-
+    if (!ALLOWED_PROVIDERS.has(provider)) {
+      return NextResponse.json({error: 'Unsupported research provider.'}, {status: 400});
+    }
     const source = await buildContext(request);
-    const contextFile = source
-      ? await createContextFile(
-        `SOURCE: ${source.label}\n\nSOURCE CONTENT:\n${source.context}`
-      )
-      : null;
-
-    const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      start(controller) {
-        const pythonPath = process.env.PYTHON_EXECUTABLE ||
-          process.env.PYTHON_PATH ||
-          (process.platform === 'win32' ? 'python' : 'python3');
-        const scriptPath = path.join(process.cwd(), 'omni-research', 'main.py');
-
-        const process_args = [scriptPath, topic, '--provider', provider];
-        if (contextFile) {
-          process_args.push('--context-file', contextFile.contextFile);
-        }
-        
-        const child = spawn(pythonPath, process_args, {
-          env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
-          cwd: path.join(process.cwd(), 'omni-research')
-        });
-
-        let finished = false;
-        const cleanup = async () => {
-          if (contextFile) {
-            await rm(contextFile.contextDir, { recursive: true, force: true });
-          }
-        };
-
-        if (source) {
-          controller.enqueue(encoder.encode(`Source extracted: ${source.label}\n`));
-        }
-
-        child.stdout.on('data', (data) => {
-          controller.enqueue(encoder.encode(data.toString()));
-        });
-
-        child.stderr.on('data', (data) => {
-          controller.enqueue(encoder.encode(`Error: ${data.toString()}`));
-        });
-
-        child.on('close', (code) => {
-          if (finished) return;
-          finished = true;
-          if (code === 0) {
-            controller.enqueue(encoder.encode('\n--- RESEARCH COMPLETE ---'));
-          } else {
-            controller.enqueue(encoder.encode(`\n--- PROCESS EXITED WITH CODE ${code} ---`));
-          }
-          controller.close();
-          void cleanup();
-        });
-
-        child.on('error', (err) => {
-          if (finished) return;
-          finished = true;
-          controller.enqueue(encoder.encode(`Fatal Error: ${err.message}`));
-          controller.close();
-          void cleanup();
-        });
-      },
+    contextFile = source ? await createContextFile(`SOURCE: ${source.label}\n\nSOURCE CONTENT:\n${source.context}`) : null;
+    const pythonPath = process.env.PYTHON_EXECUTABLE || process.env.PYTHON_PATH ||
+      (process.platform === 'win32' ? 'python' : 'python3');
+    const scriptPath = path.join(process.cwd(), 'omni-research', 'main.py');
+    const args = [scriptPath, '--provider', provider, '--preview-only'];
+    if (contextFile) args.push('--context-file', contextFile.contextFile);
+    // Stop Click option parsing before the user-controlled topic.
+    args.push('--', topic);
+    const stream = boundedResearchStream({
+      command: pythonPath, args, cwd: path.join(process.cwd(), 'omni-research'),
+      env: {...process.env, PYTHONIOENCODING: 'utf-8', STUDYDISTILL_PREVIEW_ONLY: '1'},
+      signal: req.signal, cleanup
     });
-
-    return new NextResponse(stream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive',
-      },
-    });
-
+    handedOff = true;
+    return new NextResponse(stream, {headers: {
+      'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    }});
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : '';
     console.error('[/api/research] Request failed');
-    const isInvalidRequest =
-      message.includes('required') ||
-      message.includes('Unsupported') ||
-      message.includes('too large') ||
-      message.includes('either a URL') ||
-      message.includes('URL') ||
-      message.includes('Only http') ||
-      message.includes('Could not extract') ||
-      message.includes('empty') ||
-      message.includes('Failed to fetch URL') ||
-      message.includes('timed out') ||
-      message.includes('URL returned HTTP') ||
-      message.includes('content type');
-    return NextResponse.json(
-      { error: message },
-      { status: isInvalidRequest ? 400 : 500 }
-    );
+    if (message === 'Request too large.') {
+      return NextResponse.json({error: message}, {status: 413});
+    }
+    const invalid = /required|Unsupported|too large|either a URL|URL|Could not extract|empty|timed out|content type/i.test(message);
+    // Do not echo provider/transport paths or arbitrary exception strings.
+    return NextResponse.json({error: invalid ? 'Could not read the supplied source. Check its type, size and accessibility.' : 'Research request failed.'}, {status: invalid ? 400 : 500});
+  } finally {
+    if (!handedOff) await cleanup();
   }
 }

@@ -1,0 +1,9 @@
+# StudyDistill / research and study studio
+
+Distinct design influenced by source-first presentation from [NotebookLM](https://notebooklm.google/) and workflow organization from [Elicit](https://elicit.com/solutions/research-agent). No assets or implementation copied. VentureOS V2 is the quality standard, not the design template.
+
+- Source-first paper-and-ink workspace with original stacked-page icon, editorial headlines, dark slate controls and saffron detail. A clearly labelled output structure describes what the system attempts to produce; it is not fabricated generated content. Mobile follows the actual task order.
+- PDF selection/removal, text, public URL, extraction mode/model, generated sections, Q&A, result reset and research topic/source selection use the existing routes. Removed unverified claims about precision, speed, and report exports. OpenRouter PDF-only ingest is now explicit; videos remain unsupported in the existing configured front-end/provider. No new provider, authentication, payments, or backend changes.
+- Research displays stream lines without treating each arbitrary network chunk as a line. A run is complete only if the actual server sends its completion marker. A failed/disabled host stays visible as an error. Abort action cancels the request. Generated notes are not citations or independent verification.
+- No external fonts, decorative trackers, or dependencies. Native controls, visible focus, semantic regions and reduced-motion support. Browser tests use synthetic notes/Q&A and an actual disabled research route; no external provider calls. File picker tests are selection checks, not PDF extraction success.
+- Run `npm ci && npm run build`, then `python tests/browser/studio_acceptance.py` with the pinned requirements and installed Chrome. Existing Node safety tests remain unchanged. CI workflow is `.github/workflows/product-ui.yml`. Provider-backed inference and hosted deployment remain separate verification tasks.
